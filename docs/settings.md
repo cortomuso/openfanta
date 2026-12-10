@@ -72,4 +72,4 @@ Every league keeps an append-only list of settings versions, each linked to the 
 - `VerifyChain` recomputes every hash and link, so rewritten history is detected even if the database trigger that blocks `UPDATE` and `DELETE` was bypassed.
 
 There is no API or CLI to submit a version yet, and nothing closes a matchday automatically
-(`matchdays.closed_at` is only set by `Store.CloseMatchday`). Both come with the league features in [the design note](design.md#8-leagues-design-not-built-yet).
+(`matchdays.closed_at` is only set by `Store.CloseMatchday`). Both come with the matchday lifecycle ([#181](https://github.com/cortomuso/openfanta/issues/181)).

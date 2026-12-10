@@ -30,12 +30,6 @@ export default defineConfig({
         { label: 'Guides', items: ['guides/changing-default-settings', 'guides/voto-sources', 'guides/adding-a-provider'] },
         { label: 'Reference', items: ['settings', 'api-overview'] },
         ...openAPISidebarGroups,
-        { label: 'Design', items: ['design'] },
-        {
-          label: 'League settings research',
-          collapsed: true,
-          items: [{ autogenerate: { directory: 'research/league-settings' } }],
-        },
       ],
     }),
   ],
