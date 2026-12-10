@@ -1,0 +1,46 @@
+name: claude-review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+  id-token: write
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Secrets are not exposed to fork PRs, and drafts are reviewed once marked ready.
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request. Focus on correctness bugs, security issues,
+            missing error handling and missing or broken tests. Skip style nits.
+            Follow the conventions in CLAUDE.md. graphify-out/graph.json is rebuilt
+            whole on every change, so do not flag its diff size.
+
+            Use `gh pr diff` and `gh pr view` to read the change. Post each specific
+            finding as an inline comment on the relevant line, then one short summary
+            comment with `gh pr comment`. If there is nothing worth flagging, say so
+            in a single short comment.
+          claude_args: >-
+            --allowed-tools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Grep,Glob"
