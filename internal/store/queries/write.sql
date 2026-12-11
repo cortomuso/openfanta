@@ -129,3 +129,7 @@ ON CONFLICT (id) DO UPDATE SET birth_year = COALESCE(EXCLUDED.birth_year, player
 INSERT INTO player_seasons (season_id, player_id, team_id, role, listed) VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (season_id, player_id) DO UPDATE SET
     team_id = EXCLUDED.team_id, role = EXCLUDED.role, listed = EXCLUDED.listed;
+
+-- name: InsertUser :exec
+INSERT INTO users (id, issuer, subject, display_name, created_at) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (issuer, subject) DO NOTHING;

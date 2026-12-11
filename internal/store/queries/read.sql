@@ -158,3 +158,9 @@ LIMIT sqlc.arg(row_limit)::int;
 -- name: GetPlayerSeasonStats :one
 SELECT * FROM player_season_stats
 WHERE player_id = $1 AND season_id = $2 AND settings_sha256 = $3 AND voto_source = $4;
+
+-- name: UserByIdentity :one
+SELECT * FROM users WHERE issuer = $1 AND subject = $2;
+
+-- name: GetUser :one
+SELECT * FROM users WHERE id = $1;

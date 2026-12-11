@@ -18,6 +18,9 @@ info:
       one. A request with neither parameter returns the whole list. Order is fixed and documented
       per endpoint, so pages never overlap.
     - Responses carry an `ETag`; send `If-None-Match` to get `304 Not Modified`.
+    - Sign in by sending an OpenID Connect ID token from an issuer the operator trusts as
+      `Authorization: Bearer <token>`. Catalog and score endpoints work without one; a token that
+      is sent must be valid, or the request is answered 401.
   license:
     name: AGPL-3.0
     url: https://www.gnu.org/licenses/agpl-3.0.html
@@ -29,6 +32,7 @@ tags:
   - name: catalog
   - name: settings
   - name: leagues
+  - name: users
 paths:
   /healthz:
     get:
@@ -407,8 +411,37 @@ paths:
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
+  /v1/me:
+    get:
+      tags: [users]
+      operationId: getMe
+      summary: The signed-in user
+      description: The user is added on their first request with a valid token.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The user the token names.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Problem"
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: An OpenID Connect ID token issued to one of the operator's client IDs.
+  headers:
+    CacheControlPrivate:
+      description: Responses to a request with a token are never stored by shared caches.
+      schema: { type: string, example: "private, no-cache" }
   parameters:
     SeasonId:
       { name: seasonId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -437,7 +470,24 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
+    Unauthorized:
+      description: No token, or a token that is invalid or expired.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: 'Bearer error="invalid_token"' }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    User:
+      type: object
+      required: [id, display_name]
+      properties:
+        id: { type: string, format: uuid }
+        display_name:
+          type: string
+          nullable: true
+          description: The name the identity provider gave at first sign-in; null when it gave none.
     MatchdayExceptions:
       type: object
       required: [overrides]

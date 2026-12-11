@@ -21,6 +21,7 @@ import (
 
 	"github.com/openfanta/openfanta/internal/api"
 	"github.com/openfanta/openfanta/internal/app"
+	"github.com/openfanta/openfanta/internal/auth"
 	"github.com/openfanta/openfanta/internal/ingest"
 	"github.com/openfanta/openfanta/internal/provider/httpx"
 	"github.com/openfanta/openfanta/internal/provider/sportmonks"
@@ -75,7 +76,7 @@ func setupWith(t *testing.T, squads bool) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{t: t, h: api.NewHandler(api.NewServer(app.New(st)), quiet), router: router}
+	return &fixture{t: t, h: api.NewHandler(api.NewServer(app.New(st), auth.New(nil)), quiet), router: router}
 }
 
 // get performs a request, checks the response against the OpenAPI spec, and
@@ -318,11 +319,12 @@ func TestHealthAndETag(t *testing.T) {
 // downStore is a store whose database cannot be reached.
 type downStore struct{}
 
+func (downStore) Tx(context.Context, func(*db.Queries) error) error     { return errors.New("down") }
 func (downStore) ReadTx(context.Context, func(*db.Queries) error) error { return errors.New("down") }
 func (downStore) Ping(context.Context) error                            { return errors.New("down") }
 
 func TestReadinessFailsWithoutDatabase(t *testing.T) {
-	h := api.NewHandler(api.NewServer(app.New(downStore{})), quiet)
+	h := api.NewHandler(api.NewServer(app.New(downStore{}), auth.New(nil)), quiet)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 	if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Content-Type") != "application/problem+json" {
@@ -339,7 +341,7 @@ func TestStoreErrorsBecome500(t *testing.T) {
 	ctx := context.Background()
 	st, dsn := storetest.New(t)
 	_ = dsn
-	h := api.NewHandler(api.NewServer(app.New(st)), quiet)
+	h := api.NewHandler(api.NewServer(app.New(st), auth.New(nil)), quiet)
 	st.Close() // every query now fails
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/seasons", nil).WithContext(ctx))
