@@ -10,6 +10,7 @@ no API token was available when the parser was built. Team and player names are 
 | `schedule_777.json` | `GET /schedules/seasons/777` |
 | `fixture_5001_ft.json` | `GET /fixtures/5001?include=participants;lineups.details;events;state;scores` (finished) |
 | `fixture_5001_live.json` | The same fixture while in play |
+| `fixture_5003_postponed.json` | A postponed fixture, shaped like a real one: empty `scores`, `lineups` and `events`, no winner or position on the participants |
 | `squad_777_100.json`, `squad_777_200.json` | `GET /squads/seasons/777/teams/{100,200}?include=player` (fields as the live endpoint returns them: no start or end dates; invented players) |
 | `current_squad_100.json`, `current_squad_200.json` | `GET /squads/teams/{100,200}`, the current squad with the contract `end` (invented players) |
 | `fixture_5001_ft.golden.json` | Expected `ParseFixture` output; regenerate with `go test ./internal/provider/sportmonks -update` |

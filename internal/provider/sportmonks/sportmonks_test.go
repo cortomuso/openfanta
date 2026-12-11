@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,6 +52,33 @@ func TestParseSchedule(t *testing.T) {
 	want := map[int][]string{1: {"5001", "5002"}, 2: {"5003"}}
 	if !reflect.DeepEqual(s.Matchdays, want) {
 		t.Errorf("matchdays = %v (play-off round must be skipped)", s.Matchdays)
+	}
+}
+
+// A league that splits after the regular season: the two groups play their
+// rounds in parallel (same sort_order) and continue the matchday numbering.
+func TestParseScheduleWithStages(t *testing.T) {
+	round := func(name string, fixtures ...int) string {
+		fs := make([]string, len(fixtures))
+		for i, f := range fixtures {
+			fs[i] = fmt.Sprintf(`{"id":%d}`, f)
+		}
+		return `{"name":"` + name + `","fixtures":[` + strings.Join(fs, ",") + `]}`
+	}
+	body := `{"data":[
+		{"name":"Relegation Round","sort_order":2,"rounds":[` + round("1", 31) + `,` + round("2", 32) + `]},
+		{"name":"Regular Season","sort_order":1,"rounds":[` + round("1", 11, 12) + `,` + round("2", 13) + `]},
+		{"name":"Championship Round","sort_order":2,"rounds":[` + round("1", 21) + `]},
+		{"name":"Play-off Final","sort_order":3,"rounds":[]},
+		{"name":"Later Stage","sort_order":4,"rounds":[` + round("1", 41) + `]}
+	]}`
+	s, err := ParseSchedule(provider.Raw{Status: 200, Body: []byte(body)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int][]string{1: {"11", "12"}, 2: {"13"}, 3: {"21", "31"}, 4: {"32"}, 5: {"41"}}
+	if !reflect.DeepEqual(s.Matchdays, want) {
+		t.Errorf("matchdays = %v, want %v", s.Matchdays, want)
 	}
 }
 
@@ -449,6 +477,18 @@ func TestParseFixtureExceptions(t *testing.T) {
 		if want != d.ExceptionNone && f.Final {
 			t.Errorf("%s must not be final", state)
 		}
+	}
+}
+
+// A real postponed fixture has no lineups, events or scores at all.
+func TestParsePostponedFixture(t *testing.T) {
+	f, err := ParseFixture(raw(t, "fixture_5003_postponed.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Exception != d.ExceptionPostponed || f.Period != d.PeriodNone || f.Score != nil || f.Final ||
+		len(f.Players) != 0 || f.Home.Name != "Home FC" || f.Away.Name != "Away FC" || f.Kickoff == nil {
+		t.Errorf("postponed fixture = %+v", f)
 	}
 }
 

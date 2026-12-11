@@ -1,0 +1,64 @@
+{
+  "data": {
+    "id": 5003,
+    "sport_id": 1,
+    "league_id": 384,
+    "season_id": 777,
+    "stage_id": 1,
+    "round_id": 3002,
+    "state_id": 10,
+    "venue_id": 1,
+    "name": "Home FC vs Away FC",
+    "starting_at": "2026-08-30 18:45:00",
+    "result_info": null,
+    "leg": "1/1",
+    "details": null,
+    "length": 90,
+    "placeholder": false,
+    "has_odds": true,
+    "starting_at_timestamp": 1788115500,
+    "state": {
+      "id": 10,
+      "state": "POSTPONED",
+      "name": "Postponed",
+      "short_name": "POST",
+      "developer_name": "POSTPONED"
+    },
+    "participants": [
+      {
+        "id": 200,
+        "sport_id": 1,
+        "country_id": 251,
+        "name": "Away FC",
+        "short_code": "AWY",
+        "meta": {
+          "location": "away",
+          "winner": null,
+          "position": null
+        }
+      },
+      {
+        "id": 100,
+        "sport_id": 1,
+        "country_id": 251,
+        "name": "Home FC",
+        "short_code": "HOM",
+        "meta": {
+          "location": "home",
+          "winner": null,
+          "position": null
+        }
+      }
+    ],
+    "lineups": [],
+    "events": [],
+    "scores": []
+  },
+  "subscription": [],
+  "rate_limit": {
+    "resets_in_seconds": 3500,
+    "remaining": 2999,
+    "requested_entity": "Fixture"
+  },
+  "timezone": "UTC"
+}
