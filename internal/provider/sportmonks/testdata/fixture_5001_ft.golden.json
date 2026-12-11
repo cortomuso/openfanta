@@ -8,6 +8,7 @@
     "Home": 2,
     "Away": 2
   },
+  "Outdated": false,
   "Kickoff": "2026-08-23T18:45:00Z",
   "Home": {
     "Ref": "100",

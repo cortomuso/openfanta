@@ -114,10 +114,13 @@ type Fixture struct {
 	// Period is how far the match has got, from the provider's state.
 	Period domain.Period
 	// Score is the provider's current score; nil when it gives none.
-	Score   *domain.Score
-	Kickoff *time.Time
-	Home    Team
-	Away    Team
-	Players map[string]string // player ref -> name
-	Facts   domain.MatchFacts
+	Score *domain.Score
+	// Outdated is set when the payload lacks data the provider is now asked
+	// for, so fetching it again can bring more.
+	Outdated bool
+	Kickoff  *time.Time
+	Home     Team
+	Away     Team
+	Players  map[string]string // player ref -> name
+	Facts    domain.MatchFacts
 }

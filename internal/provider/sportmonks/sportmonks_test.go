@@ -535,6 +535,25 @@ func TestParseFixtureScoreAndPeriod(t *testing.T) {
 		}
 	}
 
+	// Only a payload fetched without the scores include is outdated: an empty
+	// list means the provider was asked and has none.
+	for from, want := range map[string]bool{`"scores": [`: false, `"scores_gone": [`: true} {
+		r := base
+		r.Body = bytes.Replace(base.Body, []byte(`"scores": [`), []byte(from), 1)
+		f, err := ParseFixture(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.Outdated != want {
+			t.Errorf("%s: outdated = %v, want %v", from, f.Outdated, want)
+		}
+	}
+	empty := base
+	empty.Body = bytes.Replace(base.Body, []byte(`"scores": [`), []byte(`"scores": [], "scores_gone": [`), 1)
+	if f, err := ParseFixture(empty); err != nil || f.Outdated || f.Score != nil {
+		t.Errorf("empty scores: outdated = %v, score = %v, err = %v", f.Outdated, f.Score, err)
+	}
+
 	for state, want := range map[string]d.Period{
 		"NS": d.PeriodNotStarted, "INPLAY_1ST_HALF": d.PeriodFirstHalf, "HT": d.PeriodHalfTime,
 		"INPLAY_2ND_HALF": d.PeriodSecondHalf, "INPLAY_ET": d.PeriodExtraTime, "INPLAY_ET_SECOND_HALF": d.PeriodExtraTime, "EXTRA_TIME_BREAK": d.PeriodExtraTime, "BREAK": d.PeriodExtraTime,

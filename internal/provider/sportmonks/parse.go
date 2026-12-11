@@ -273,6 +273,7 @@ func ParseFixture(r provider.Raw) (provider.Fixture, error) {
 		Period:    periods[f.State.DeveloperName],
 	}
 	out.Score = currentScoreOf(f)
+	out.Outdated = f.Scores == nil // fetched before scores were included
 	if f.StartingAt != nil {
 		t, err := time.Parse(time.DateTime, *f.StartingAt) // Sportmonks returns UTC
 		if err != nil {

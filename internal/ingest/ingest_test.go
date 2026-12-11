@@ -622,3 +622,27 @@ func TestFinishedFixtureWithoutScoreIsFetchedAgain(t *testing.T) {
 		t.Errorf("fixture fetched %d times, want 2: once a score is stored it comes from the cache", n)
 	}
 }
+
+// A finished fixture the provider gives no score for (scores asked, none
+// returned) is cached like any other: fetching it again would bring nothing.
+func TestFinishedFixtureWithNoScoreUpstreamIsCached(t *testing.T) {
+	st, _ := storetest.New(t)
+	up, srv := smtest.New(t)
+	svc := newService(t, st, srv, nil)
+
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(smtest.Fixture(t, "fixture_5001_ft.json")), &payload); err != nil {
+		t.Fatal(err)
+	}
+	payload["data"].(map[string]any)["scores"] = []any{}
+	body, _ := json.Marshal(payload)
+	up.Set("/fixtures/5001", string(body))
+	for range 2 {
+		if _, err := svc.IngestMatchday(ctx, "777", 1, Options{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := up.Count("/fixtures/5001"); n != 1 {
+		t.Errorf("fixture fetched %d times, want 1", n)
+	}
+}
