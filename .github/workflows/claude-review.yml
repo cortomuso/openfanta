@@ -35,8 +35,7 @@ jobs:
 
             Review this pull request. Focus on correctness bugs, security issues,
             missing error handling and missing or broken tests. Skip style nits.
-            Follow the conventions in CLAUDE.md. graphify-out/graph.json is rebuilt
-            whole on every change, so do not flag its diff size.
+            Follow the conventions in CLAUDE.md.
 
             Use `gh pr diff` and `gh pr view` to read the change. Post each specific
             finding as an inline comment on the relevant line, then one short summary
