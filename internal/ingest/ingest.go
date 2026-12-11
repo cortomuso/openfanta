@@ -228,7 +228,9 @@ func (s *Service) cachedFinalFixture(ctx context.Context, key string, refresh bo
 		return nil, false, err
 	}
 	fx, err := s.Provider.ParseFixture(toProviderRaw(cached))
-	if err != nil || !fx.Final {
+	// A finished match always has a score: without one the payload predates
+	// the request for scores and is fetched again to backfill the result.
+	if err != nil || !fx.Final || fx.Score == nil {
 		return nil, false, nil
 	}
 	return &cached, true, nil

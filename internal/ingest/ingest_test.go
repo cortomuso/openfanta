@@ -577,3 +577,48 @@ func TestIngestSquadsReportsAFailingTeam(t *testing.T) {
 		t.Fatalf("report = %+v, err = %v", rep, err)
 	}
 }
+
+// A finished fixture stored before scores were requested is fetched again by a
+// plain ingest, so its result can be backfilled without refreshing everything.
+func TestFinishedFixtureWithoutScoreIsFetchedAgain(t *testing.T) {
+	st, _ := storetest.New(t)
+	up, srv := smtest.New(t)
+	svc := newService(t, st, srv, nil)
+
+	var payload map[string]any
+	full := smtest.Fixture(t, "fixture_5001_ft.json")
+	if err := json.Unmarshal([]byte(full), &payload); err != nil {
+		t.Fatal(err)
+	}
+	delete(payload["data"].(map[string]any), "scores")
+	old, _ := json.Marshal(payload)
+	up.Set("/fixtures/5001", string(old))
+	rep, err := svc.IngestMatchday(ctx, "777", 1, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id uuid.UUID
+	for _, f := range rep.Fixtures {
+		if f.Ref == "5001" {
+			id = f.ID
+		}
+	}
+	if fx, _ := st.Queries().GetFixture(ctx, id); fx.HomeScore != nil {
+		t.Fatalf("payload without scores stored a score: %+v", fx)
+	}
+
+	up.Set("/fixtures/5001", full)
+	if _, err := svc.IngestMatchday(ctx, "777", 1, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	fx, _ := st.Queries().GetFixture(ctx, id)
+	if fx.HomeScore == nil || *fx.HomeScore != 2 || fx.AwayScore == nil || *fx.AwayScore != 2 || fx.Period != "finished" {
+		t.Errorf("after a plain ingest: score %v-%v period %q", fx.HomeScore, fx.AwayScore, fx.Period)
+	}
+	if _, err := svc.IngestMatchday(ctx, "777", 1, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if n := up.Count("/fixtures/5001"); n != 2 {
+		t.Errorf("fixture fetched %d times, want 2: once a score is stored it comes from the cache", n)
+	}
+}
