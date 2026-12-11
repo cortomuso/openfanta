@@ -1,8 +1,5 @@
 # OpenFanta
-Open, auditable fantacalcio. Ingests raw football data (Sportmonks v3), computes voti and fantavoti from league settings defined as data, and serves them over a read-only REST API. Go, Postgres, one binary (`serve`, `ingest`, `recompute`, `migrate`, `settings`). AGPL-3.0.
-
-Start with `docs/design.md` (architecture, decisions, decision log, open questions) and
-`docs/project-layout.md`.
+OpenFanta is a fantacalcio backend: it hosts leagues and provides voti and fantavoti to any client over a REST API. Go, Postgres, one binary. AGPL-3.0.
 
 ## Commands
 
@@ -58,17 +55,17 @@ Before calling work done: `make test-all` and `make lint` pass, plus `make test-
 
 ## Workflow
 
-- Work is tracked as GitHub issues grouped in milestones M0–M9 (`gh issue list`,
-  `gh api repos/cortomuso/openfanta/milestones`). Open questions are in `docs/design.md` §7.
+- Work and open questions are GitHub issues grouped in milestones (`gh issue list`). A question
+  that comes up while working becomes an issue, never a note in a file.
+- Decisions live in code: types, names and tests carry them. No design notes or decision logs.
+- Keep comments and text files (`.md`, PR bodies) to the bare minimum. Comment only what the
+  code can't say.
 - Branches: `m<milestone>/<issue>-<slug>`, e.g. `m1/149-season-stats`.
 - Commits: a plain sentence saying what changed, issue number at the end:
   `Player season statistics, stats on the players list and sorting by average (#149)`.
   No conventional-commit prefixes.
-- PRs merge with a merge commit. Commit, push and merge only when asked.
 - When something can't be verified (e.g. no live data yet), open an issue for it in the same
   milestone instead of leaving it implicit.
-- Update the docs in `docs/` alongside behaviour changes; `docs/design.md` gets a decision-log
-  entry for decisions.
 
 ## Knowledge graph
 
