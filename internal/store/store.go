@@ -81,6 +81,12 @@ func (s *Store) Tx(ctx context.Context, fn func(q *db.Queries) error) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error { return fn(s.q.WithTx(tx)) })
 }
 
+// ReadTx runs fn in a read-only transaction that sees a single snapshot of the database.
+func (s *Store) ReadTx(ctx context.Context, fn func(q *db.Queries) error) error {
+	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	return pgx.BeginTxFunc(ctx, s.pool, opts, func(tx pgx.Tx) error { return fn(s.q.WithTx(tx)) })
+}
+
 // RawPayload is one upstream response as received.
 type RawPayload struct {
 	ID         int64
