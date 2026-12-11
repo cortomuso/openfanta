@@ -222,3 +222,11 @@ type Team struct {
 	ID   uuid.UUID
 	Name string
 }
+
+type User struct {
+	ID          uuid.UUID
+	Issuer      string
+	Subject     string
+	DisplayName *string
+	CreatedAt   time.Time
+}

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/openfanta/openfanta/internal/auth"
 	"github.com/openfanta/openfanta/internal/voto"
 )
 
@@ -27,6 +28,7 @@ type Config struct {
 	MigrateOnStartup bool          // OPENFANTA_MIGRATE_ON_STARTUP (default false)
 	VotoSources      []string      // OPENFANTA_VOTO_SOURCES, comma separated (default: every source)
 	VotoAverageOf    []string      // OPENFANTA_VOTO_AVERAGE_OF, comma separated (default: provider-rating,openfanta-stat)
+	OIDCIssuers      []auth.Issuer // OPENFANTA_OIDC_ISSUERS: issuer=client-id[|client-id], comma separated (default: none, no sign-in)
 }
 
 // Load reads the configuration from getenv (os.Getenv in production).
@@ -44,6 +46,9 @@ func Load(getenv func(string) string) (Config, error) {
 	var err error
 	if _, err := voto.Build(c.VotoSources, c.VotoAverageOf); err != nil {
 		errs = append(errs, fmt.Errorf("OPENFANTA_VOTO_SOURCES / OPENFANTA_VOTO_AVERAGE_OF: %w", err))
+	}
+	if c.OIDCIssuers, err = auth.ParseIssuers(getenv("OPENFANTA_OIDC_ISSUERS")); err != nil {
+		errs = append(errs, fmt.Errorf("OPENFANTA_OIDC_ISSUERS: %w", err))
 	}
 	if c.RequestsPerHour, err = intVar(getenv, "OPENFANTA_SPORTMONKS_REQUESTS_PER_HOUR", 1800); err != nil {
 		errs = append(errs, err)

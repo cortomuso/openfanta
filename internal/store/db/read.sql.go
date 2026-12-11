@@ -384,6 +384,23 @@ func (q *Queries) GetSettingsVersion(ctx context.Context, arg GetSettingsVersion
 	return i, err
 }
 
+const getUser = `-- name: GetUser :one
+SELECT id, issuer, subject, display_name, created_at FROM users WHERE id = $1
+`
+
+func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, getUser, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Issuer,
+		&i.Subject,
+		&i.DisplayName,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const hasClosedMatchdayFrom = `-- name: HasClosedMatchdayFrom :one
 SELECT EXISTS (
     SELECT 1 FROM matchdays WHERE season_id = $1 AND number >= $2 AND closed_at IS NOT NULL
@@ -983,6 +1000,28 @@ func (q *Queries) SettingsHead(ctx context.Context, leagueID uuid.UUID) (Setting
 		&i.EffectiveFromMatchday,
 		&i.Author,
 		&i.Reason,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const userByIdentity = `-- name: UserByIdentity :one
+SELECT id, issuer, subject, display_name, created_at FROM users WHERE issuer = $1 AND subject = $2
+`
+
+type UserByIdentityParams struct {
+	Issuer  string
+	Subject string
+}
+
+func (q *Queries) UserByIdentity(ctx context.Context, arg UserByIdentityParams) (User, error) {
+	row := q.db.QueryRow(ctx, userByIdentity, arg.Issuer, arg.Subject)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Issuer,
+		&i.Subject,
+		&i.DisplayName,
 		&i.CreatedAt,
 	)
 	return i, err

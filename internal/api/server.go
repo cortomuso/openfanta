@@ -9,18 +9,20 @@ import (
 	"time"
 
 	"github.com/openfanta/openfanta/internal/app"
+	"github.com/openfanta/openfanta/internal/auth"
 )
 
 // Server implements StrictServerInterface on top of the application's use cases.
 type Server struct {
-	app *app.App
+	app    *app.App
+	tokens *auth.Verifier
 }
 
 var _ StrictServerInterface = (*Server)(nil)
 
-// NewServer returns a Server.
-func NewServer(a *app.App) *Server {
-	return &Server{app: a}
+// NewServer returns a Server that signs callers in with the ID tokens that tokens verifies.
+func NewServer(a *app.App, tokens *auth.Verifier) *Server {
+	return &Server{app: a, tokens: tokens}
 }
 
 // NewHandler builds the complete HTTP handler: routes, error mapping and middleware.
@@ -39,11 +41,8 @@ func NewHandler(s *Server, log *slog.Logger) http.Handler {
 			writeProblem(w, http.StatusBadRequest, err.Error())
 		},
 	})
-	return chain(h, recoverer(log), requestLogger(log), timeout(10*time.Second), etag)
+	return chain(h, recoverer(log), requestLogger(log), timeout(10*time.Second), etag, authenticate(s, log))
 }
-
-// caller is the identity a request is made with: anonymous until authentication exists.
-func caller(context.Context) app.Caller { return app.Caller{} }
 
 func problem(status int, detail string) Problem {
 	return Problem{Type: "about:blank", Title: http.StatusText(status), Status: status, Detail: &detail}

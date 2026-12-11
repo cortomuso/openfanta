@@ -53,8 +53,37 @@ func TestScoresUseTheClassicRulesetAndDefaultVotoSource(t *testing.T) {
 	if stats.SettingsSha256 != settings.Classic().SHA256 || stats.VotoSource != app.DefaultVotoSource {
 		t.Errorf("ruleset %q, voto source %q", stats.SettingsSha256, stats.VotoSource)
 	}
-	vs := "openstat"
+	vs := "openfanta-stat"
 	if got, _ := a.FixtureScores(ctx, app.Caller{}, uuid.New(), &vs); got.VotoSource != vs {
 		t.Errorf("requested voto source = %q", got.VotoSource)
+	}
+}
+
+func TestSignInAddsAUserOnceAndMeReturnsIt(t *testing.T) {
+	st, _ := storetest.New(t)
+	a := app.New(st)
+	if _, err := a.Me(ctx, app.Caller{}); !errors.Is(err, app.ErrUnauthenticated) {
+		t.Fatalf("anonymous me: %v", err)
+	}
+	id := app.Identity{Issuer: "https://issuer.example", Subject: "s1", Name: "  Mario \n Rossi "}
+	first, err := a.SignIn(ctx, id)
+	if err != nil || first.Anonymous() {
+		t.Fatalf("sign in: %+v, %v", first, err)
+	}
+	id.Name = "Renamed"
+	again, err := a.SignIn(ctx, id)
+	if err != nil || again != first {
+		t.Fatalf("second sign in = %+v, %v; want %+v", again, err, first)
+	}
+	other, err := a.SignIn(ctx, app.Identity{Issuer: "https://other.example", Subject: "s1"})
+	if err != nil || other == first {
+		t.Fatalf("same subject at another issuer = %+v, %v", other, err)
+	}
+	u, err := a.Me(ctx, first)
+	if err != nil || u.DisplayName == nil || *u.DisplayName != "Mario Rossi" {
+		t.Errorf("me = %+v, %v", u, err)
+	}
+	if u, err := a.Me(ctx, other); err != nil || u.DisplayName != nil {
+		t.Errorf("user without a name = %+v, %v", u, err)
 	}
 }

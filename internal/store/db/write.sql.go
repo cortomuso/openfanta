@@ -365,6 +365,30 @@ func (q *Queries) InsertSettingsVersion(ctx context.Context, arg InsertSettingsV
 	return i, err
 }
 
+const insertUser = `-- name: InsertUser :exec
+INSERT INTO users (id, issuer, subject, display_name, created_at) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (issuer, subject) DO NOTHING
+`
+
+type InsertUserParams struct {
+	ID          uuid.UUID
+	Issuer      string
+	Subject     string
+	DisplayName *string
+	CreatedAt   time.Time
+}
+
+func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
+	_, err := q.db.Exec(ctx, insertUser,
+		arg.ID,
+		arg.Issuer,
+		arg.Subject,
+		arg.DisplayName,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const latestFixtureFacts = `-- name: LatestFixtureFacts :one
 SELECT id, fixture_id, facts, facts_hash, normalizer, raw_payload_ids, created_at FROM fixture_facts WHERE fixture_id = $1 ORDER BY id DESC LIMIT 1
 `

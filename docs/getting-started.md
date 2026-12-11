@@ -34,6 +34,7 @@ and fill it in.
 | `OPENFANTA_MIGRATE_ON_STARTUP` | `false` | Apply migrations before `serve`/`ingest` |
 | `OPENFANTA_VOTO_SOURCES` | all three | Comma separated voto sources every fixture is scored with: `provider-rating`, `openfanta-stat`, `average` |
 | `OPENFANTA_VOTO_AVERAGE_OF` | `provider-rating,openfanta-stat` | The sources `average` takes the mean of (see [voto sources](guides/voto-sources.md)) |
+| `OPENFANTA_OIDC_ISSUERS` | none | OpenID providers whose ID tokens sign users in, as `issuer=client-id[\|client-id]`, comma separated, e.g. `https://accounts.google.com=123.apps.googleusercontent.com`. Issuers must use https. Without any, only anonymous requests work |
 
 ### With Docker
 

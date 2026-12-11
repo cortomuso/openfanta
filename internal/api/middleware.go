@@ -99,9 +99,14 @@ func etag(next http.Handler) http.Handler {
 		sum := sha256.Sum256(buf.body.Bytes())
 		tag := `"` + hex.EncodeToString(sum[:16]) + `"`
 		w.Header().Set("ETag", tag)
-		if strings.HasPrefix(r.URL.Path, "/v1/") {
+		w.Header().Add("Vary", "Authorization")
+		switch {
+		case r.Header.Get("Authorization") != "":
+			// What a signed-in caller sees may be theirs alone.
+			w.Header().Set("Cache-Control", "private, no-cache")
+		case strings.HasPrefix(r.URL.Path, "/v1/"):
 			w.Header().Set("Cache-Control", "public, max-age=60")
-		} else {
+		default:
 			w.Header().Set("Cache-Control", "no-store")
 		}
 		if matches(r.Header.Get("If-None-Match"), tag) {
