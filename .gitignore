@@ -4,3 +4,4 @@
 .env
 .direnv/
 /.pgdata/
+/graphify-out/

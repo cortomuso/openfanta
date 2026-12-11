@@ -10,6 +10,16 @@
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
+        # graphify re-execs `update` under a bare python that can't import it; a pinned
+        # PYTHONHASHSEED (what the re-exec is for) skips it.
+        graphify = pkgs.symlinkJoin {
+          name = "graphify-${pkgs.graphify.version}";
+          paths = [ pkgs.graphify ];
+          nativeBuildInputs = [ pkgs.makeWrapper ];
+          postBuild = ''
+            wrapProgram $out/bin/graphify --set PYTHONHASHSEED 0
+          '';
+        };
       in
       {
         devShells.default = pkgs.mkShell {
@@ -18,6 +28,7 @@
             gopls
             golangci-lint
             gitleaks
+            graphify
             sqlc
             goose
             oapi-codegen
