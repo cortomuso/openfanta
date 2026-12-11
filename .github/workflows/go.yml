@@ -2,24 +2,29 @@ name: go
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 5 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Every push to main is verified; only superseded pull request runs are cancelled.
 concurrency:
   group: go-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Same toolchain as local work: every step runs in the flake's devshell.
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
       - name: Load the devshell
         run: nix develop --command go version
       - name: Lint
@@ -27,8 +32,36 @@ jobs:
       - name: Generated code is up to date
         run: |
           nix develop --command make gen
+          git add --intent-to-add .
           git diff --exit-code
       - name: Tests, database included
         run: nix develop --command make test-all
       - name: Core coverage gate
         run: nix develop --command make test-core
+
+  # Not a required check: a new advisory must not block unrelated pull requests.
+  vuln:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - run: nix develop --command make vuln
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Build the image and start the stack
+        run: docker compose up -d --build
+      - name: The API becomes ready
+        run: |
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/readyz; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Logs
+        if: failure()
+        run: docker compose logs

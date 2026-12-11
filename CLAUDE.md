@@ -13,6 +13,7 @@ make test-core  # pure core packages, fails under 95% coverage
 make lint       # gofmt check + golangci-lint
 make gen        # after changing SQL (sqlc) or api/openapi.yaml (oapi-codegen)
 make secrets    # gitleaks over the full history
+make vuln       # govulncheck: known vulnerabilities the code can reach
 make docs-dev   # documentation site (Astro Starlight in website/)
 ```
 
