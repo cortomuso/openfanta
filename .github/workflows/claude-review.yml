@@ -16,10 +16,12 @@ concurrency:
 
 jobs:
   review:
-    # Secrets are not exposed to fork PRs, and drafts are reviewed once marked ready.
+    # Secrets are not exposed to fork PRs or to runs triggered by a bot (Dependabot),
+    # and drafts are reviewed once marked ready.
     if: >-
       !github.event.pull_request.draft &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.sender.type != 'Bot'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
