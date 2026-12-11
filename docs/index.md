@@ -23,5 +23,5 @@ provider (HTTP, cache, rate limit) → raw_payloads → parser → MatchFacts
 ```
 
 The first version covers the Classic rules, one provider (Sportmonks), Postgres storage with
-auditable recomputation, and a REST API. Leagues are on the roadmap; see the
-[design note](design.md).
+auditable recomputation, and a REST API. Leagues are on the
+[roadmap](https://github.com/cortomuso/openfanta/milestones).

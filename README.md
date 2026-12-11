@@ -18,7 +18,6 @@
 <p align="center">
   <a href="https://cortomuso.github.io/openfanta/">Documentation</a> ·
   <a href="https://cortomuso.github.io/openfanta/api/">API reference</a> ·
-  <a href="docs/design.md">Design note</a> ·
   <a href="#roadmap">Roadmap</a>
 </p>
 
@@ -70,7 +69,6 @@ Everything lives on the **[documentation site](https://cortomuso.github.io/openf
 - [API overview](docs/api-overview.md) and the [OpenAPI spec](api/openapi.yaml)
 - [League settings](docs/settings.md) and [changing the defaults](docs/guides/changing-default-settings.md)
 - [Voto sources](docs/guides/voto-sources.md): how voti are produced
-- [Design note](docs/design.md): architecture, decisions, open questions
 - [Project layout](docs/project-layout.md)
 
 ## Roadmap
@@ -79,12 +77,8 @@ Everything lives on the **[documentation site](https://cortomuso.github.io/openf
 storage and the read-only API.
 
 **Next: leagues.** The server will host leagues and compute every league's fantavoti from its own
-settings, so all members get identical results whatever client they use. Settings format, audit log,
-matchday lifecycle and auth are designed in [design §8–10](docs/design.md), backed by the
-[league settings research](docs/research/league-settings/report.md).
-
-Open questions, including provider data-redistribution terms, are tracked in the
-[design note](docs/design.md).
+settings, so all members get identical results whatever client they use. Work and open questions
+are tracked as [issues by milestone](https://github.com/cortomuso/openfanta/milestones).
 
 ## Contributing
 
