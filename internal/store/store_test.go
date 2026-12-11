@@ -231,3 +231,66 @@ func TestRunsAreKeptPerSettingsHash(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayerSeasonStatsAverageOverMatchdays(t *testing.T) {
+	s, _ := storetest.New(t)
+	rs := settings.Classic()
+	fx, player, team := fixture(t, s)
+	first, err := s.Queries().GetFixture(ctx, fx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	season := first.SeasonID
+	p := func(v d.Points) *d.Points { return &v }
+	games := []struct {
+		minutes         int
+		voto, fantavoto *d.Points
+	}{
+		{90, p(600), p(900)},
+		{30, p(649), p(649)},
+		{10, nil, nil}, // senza voto: an appearance without a voto
+		{0, nil, nil},  // on the bench
+	}
+	for i, g := range games {
+		id := fx
+		if i > 0 {
+			id = uuid.Must(uuid.NewV7())
+			err := s.Tx(ctx, func(q *db.Queries) error {
+				md, err := q.UpsertMatchday(ctx, db.UpsertMatchdayParams{ID: uuid.Must(uuid.NewV7()), SeasonID: season, Number: int32(i + 1)})
+				if err != nil {
+					return err
+				}
+				return q.UpsertFixture(ctx, db.UpsertFixtureParams{ID: id, MatchdayID: md, HomeTeamID: team, AwayTeamID: team, Status: "FT"})
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		facts, _ := s.SaveFacts(ctx, id, d.MatchFacts{Length: 90}, "fake/1", []int64{})
+		_, _, err := s.RecordRun(ctx, store.RunInput{
+			FixtureID: id, FactsID: facts.ID, Settings: rs, VotoSource: "fake", InputHash: "h", Reason: "ingest",
+			Scores: []engine.Score{{
+				Line: d.PlayerLine{Player: d.PlayerID(player.String()), Team: d.TeamID(team.String()), Role: d.RoleOutfield, Minutes: g.minutes},
+				Voto: g.voto, Fantavoto: g.fantavoto, SenzaVoto: g.voto == nil && g.minutes > 0,
+			}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	st, err := s.Queries().GetPlayerSeasonStats(ctx, db.GetPlayerSeasonStatsParams{
+		PlayerID: player, SeasonID: season, SettingsSha256: rs.SHA256, VotoSource: "fake",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// (600+649)/2 = 624.5 and (900+649)/2 = 774.5 round half away from zero;
+	// games without a voto count as appearances but not in the averages.
+	if st.AvgVoto == nil || *st.AvgVoto != 625 || st.AvgFantavoto == nil || *st.AvgFantavoto != 775 {
+		t.Errorf("averages = %v %v, want 625 775", st.AvgVoto, st.AvgFantavoto)
+	}
+	if st.GamesWithVoto != 2 || st.Appearances != 3 || st.Minutes != 130 {
+		t.Errorf("games with voto %d, appearances %d, minutes %d; want 2, 3, 130", st.GamesWithVoto, st.Appearances, st.Minutes)
+	}
+}
