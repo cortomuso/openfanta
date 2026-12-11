@@ -228,7 +228,8 @@ func (s *Service) cachedFinalFixture(ctx context.Context, key string, refresh bo
 		return nil, false, err
 	}
 	fx, err := s.Provider.ParseFixture(toProviderRaw(cached))
-	if err != nil || !fx.Final {
+	// An outdated payload is fetched again, once, to backfill what it lacks.
+	if err != nil || !fx.Final || fx.Outdated {
 		return nil, false, nil
 	}
 	return &cached, true, nil
