@@ -42,6 +42,11 @@ type fixture struct {
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
+	return setupWith(t, true)
+}
+
+func setupWith(t *testing.T, squads bool) *fixture {
+	t.Helper()
 	ctx := context.Background()
 	st, _ := storetest.New(t)
 	_, srv := smtest.New(t)
@@ -53,8 +58,10 @@ func setup(t *testing.T) *fixture {
 	if _, err := svc.IngestMatchday(ctx, "777", 1, ingest.Options{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.IngestSquads(ctx, "777", ingest.Options{}); err != nil {
-		t.Fatal(err)
+	if squads {
+		if _, err := svc.IngestSquads(ctx, "777", ingest.Options{}); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	spec, err := api.GetSwagger()
@@ -498,6 +505,26 @@ func TestClubsAndSquads(t *testing.T) {
 	f.get("/v1/clubs/0190a0a0-0000-7000-8000-000000000009/players", 404, nil)
 	f.get("/v1/clubs/not-a-uuid/players", 400, nil)
 	f.get("/v1/clubs/"+home+"/players?cursor=garbage", 400, nil)
+}
+
+func TestClubWithoutSquad(t *testing.T) {
+	f := setupWith(t, false)
+	var clubs struct{ Clubs []api.Ref }
+	f.get("/v1/clubs", 200, &clubs)
+	if len(clubs.Clubs) != 2 {
+		t.Fatalf("clubs of the fixtures = %+v, want both listed without squads", clubs)
+	}
+	for _, c := range clubs.Clubs {
+		var squad struct {
+			Club    api.Ref
+			Season  *api.Season
+			Players []api.SquadPlayer
+		}
+		rec := f.get("/v1/clubs/"+c.Id+"/players", 200, &squad)
+		if squad.Club.Id != c.Id || squad.Season != nil || squad.Players == nil || len(squad.Players) != 0 {
+			t.Errorf("%s without a squad = %s", c.Name, rec.Body)
+		}
+	}
 }
 
 func TestPlayerClubHistory(t *testing.T) {
