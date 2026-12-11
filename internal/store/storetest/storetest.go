@@ -1,7 +1,8 @@
 // Package storetest provisions a fresh, migrated Postgres database per test.
 //
-// Tests using it are skipped unless OPENFANTA_TEST_DATABASE_URL points to a
-// server where the user may create databases (see scripts/dev-postgres.sh).
+// Tests using it are skipped (or fail, when CI is set) unless
+// OPENFANTA_TEST_DATABASE_URL points to a server where the user may create
+// databases (see scripts/dev-postgres.sh).
 package storetest
 
 import (
@@ -25,6 +26,10 @@ func New(t *testing.T) (*store.Store, string) {
 	t.Helper()
 	admin := os.Getenv(EnvVar)
 	if admin == "" {
+		// A CI run that lost its database must fail, not pass with the tests skipped.
+		if os.Getenv("CI") != "" {
+			t.Fatalf("%s not set in CI", EnvVar)
+		}
 		t.Skipf("%s not set; skipping database test", EnvVar)
 	}
 	ctx := context.Background()
