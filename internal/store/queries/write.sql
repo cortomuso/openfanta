@@ -129,3 +129,9 @@ ON CONFLICT (id) DO UPDATE SET birth_year = COALESCE(EXCLUDED.birth_year, player
 INSERT INTO player_seasons (season_id, player_id, team_id, role, listed) VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (season_id, player_id) DO UPDATE SET
     team_id = EXCLUDED.team_id, role = EXCLUDED.role, listed = EXCLUDED.listed;
+
+-- name: DeletePlayerSeasonClubs :exec
+DELETE FROM player_season_clubs WHERE season_id = $1 AND player_id = $2;
+
+-- name: InsertPlayerSeasonClub :exec
+INSERT INTO player_season_clubs (season_id, player_id, seq, team_id, since, until) VALUES ($1, $2, $3, $4, $5, $6);

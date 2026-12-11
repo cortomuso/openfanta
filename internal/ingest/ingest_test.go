@@ -506,6 +506,9 @@ func TestIngestSquadsFollowsAPlayerWhoMoved(t *testing.T) {
 	// Home Striker's contract ended before today.
 	up.Set("/squads/teams/100", currentJSON([2]any{1001, ""}, [2]any{1002, "2020-01-01"}))
 	up.Set("/squads/teams/200", currentJSON([2]any{2001, ""}, [2]any{1006, "2030-06-30"}))
+	// Only the two movers' transfers are read; Gone's are empty, so Gone stays undated.
+	up.Set("/transfers/players/1006", transfersJSON([3]any{400, 100, "2025-07-01"}, [3]any{100, 200, "2027-01-10"}))
+	up.Set("/transfers/players/1007", transfersJSON())
 
 	rep, err := svc.IngestSquads(ctx, "777", Options{})
 	if err != nil || rep.Players != 5 {
@@ -524,26 +527,122 @@ func TestIngestSquadsFollowsAPlayerWhoMoved(t *testing.T) {
 	if k := got["Home Keeper"]; !k.listed || k.club != "Home FC" {
 		t.Errorf("Home Keeper = %+v", k)
 	}
+	periods := clubPeriodRows(t, dbURL)
+	if p := strings.Join(periods["Mover"], "|"); p != "Home FC ..2027-01-10|Away FC 2027-01-10.." {
+		t.Errorf("Mover periods = %s", p)
+	}
+	if p := strings.Join(periods["Gone"], "|"); p != "Home FC .." {
+		t.Errorf("Gone periods = %s", p)
+	}
+	if rep.Dated != 1 || up.Count("/transfers/players/1001") != 0 || up.Count("/transfers/players/1007") != 1 {
+		t.Errorf("dated %d; transfers of a player who did not move requested %d times", rep.Dated, up.Count("/transfers/players/1001"))
+	}
 }
 
-func TestIngestSquadsOfAFinishedSeasonListsEveryone(t *testing.T) {
+// transfersJSON builds a player's transfers in the shape of the Sportmonks endpoint. Team 0 is
+// none (a career that ended).
+func transfersJSON(rows ...[3]any) string { // from team, to team, date
+	team := func(v any) string {
+		if v == 0 {
+			return "null"
+		}
+		return fmt.Sprint(v)
+	}
+	var out []string
+	for _, r := range rows {
+		out = append(out, fmt.Sprintf(`{"from_team_id":%s,"to_team_id":%s,"date":%q,"completed":true}`, team(r[0]), team(r[1]), r[2]))
+	}
+	return `{"data":[` + strings.Join(out, ",") + `]}`
+}
+
+// clubPeriodRows reads each player's dated clubs in a season as "Club from..until".
+func clubPeriodRows(t *testing.T, dbURL string) map[string][]string {
+	t.Helper()
+	conn, err := pgx.Connect(ctx, dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	rows, err := conn.Query(ctx, `SELECT p.name, t.name, COALESCE(c.since::text, ''), COALESCE(c.until::text, '')
+		FROM player_season_clubs c JOIN players p ON p.id = c.player_id JOIN teams t ON t.id = c.team_id
+		ORDER BY p.name, c.seq`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	got := map[string][]string{}
+	for rows.Next() {
+		var name, club, from, until string
+		if err := rows.Scan(&name, &club, &from, &until); err != nil {
+			t.Fatal(err)
+		}
+		got[name] = append(got[name], club+" "+from+".."+until)
+	}
+	return got
+}
+
+func TestIngestSquadsOfAFinishedSeasonFollowsTransfers(t *testing.T) {
 	st, dbURL := storetest.New(t)
 	up, srv := smtest.New(t)
 	svc := newService(t, st, srv, nil)
 	if _, err := svc.IngestMatchday(ctx, "777", 1, Options{}); err != nil {
 		t.Fatal(err)
 	}
-	// Today's squads say nothing about a season that is over, so they are not even read.
-	season := strings.Replace(smtest.Fixture(t, "season_777.json"), `"is_current": true`, `"is_current": false`, 1)
-	up.Set("/seasons/777", season)
-	if _, err := svc.IngestSquads(ctx, "777", Options{Refresh: true}); err != nil {
-		t.Fatal(err)
+	// Season 777 runs from 2026-08-22 to 2027-05-30. Today's squads say nothing about a season
+	// that is over, so they are not even read: every player's transfers are.
+	up.Set("/seasons/777", strings.Replace(smtest.Fixture(t, "season_777.json"), `"is_current": true`, `"is_current": false`, 1))
+	up.Set("/squads/seasons/777/teams/100", squadJSON([3]any{1001, 24, "Home Keeper"}, [3]any{1006, 26, "Mover"}, [3]any{1008, 25, "Loaned Abroad"}, [3]any{1009, 27, "Broken"}))
+	up.Set("/squads/seasons/777/teams/200", squadJSON([3]any{2001, 24, "Away Keeper"}, [3]any{1006, 26, "Mover"}))
+	up.Set("/transfers/players/1001", transfersJSON([3]any{400, 100, "2024-07-01"}))
+	up.Set("/transfers/players/1006", transfersJSON([3]any{100, 200, "2027-01-20"}, [3]any{400, 100, "2025-07-01"}))
+	up.Set("/transfers/players/1008", transfersJSON([3]any{400, 100, "2025-07-01"}, [3]any{100, 300, "2027-01-30"}, [3]any{300, 100, "2027-07-01"}))
+	up.Set("/transfers/players/1009", `{`)
+	up.Set("/transfers/players/2001", transfersJSON())
+
+	rep, err := svc.IngestSquads(ctx, "777", Options{Refresh: true})
+	if err != nil || rep.Players != 5 || rep.Dated != 3 || len(rep.Failed) != 1 || rep.Failed["transfers/1009"] == nil {
+		t.Fatalf("report = %+v, err = %v", rep, err)
 	}
-	if d := squadRows(t, dbURL)["Home Departed"]; !d.listed {
-		t.Errorf("Home Departed = %+v: every player of a finished season was in its squad", d)
+	got, periods := squadRows(t, dbURL), clubPeriodRows(t, dbURL)
+	if m := got["Mover"]; m.club != "Away FC" || !m.listed {
+		t.Errorf("Mover = %+v, want Away FC listed (where the season ended)", m)
+	}
+	if l := got["Loaned Abroad"]; l.club != "Home FC" || l.listed {
+		t.Errorf("Loaned Abroad = %+v, want not listed: on loan abroad when the season ended", l)
+	}
+	for name, want := range map[string][]string{
+		"Mover":         {"Home FC ..2027-01-20", "Away FC 2027-01-20.."},
+		"Loaned Abroad": {"Home FC ..2027-01-30"},
+		"Home Keeper":   {"Home FC .."},
+		"Away Keeper":   {"Away FC .."}, // no transfers: undated
+		"Broken":        {"Home FC .."}, // transfers failed: undated, reported
+	} {
+		if strings.Join(periods[name], "|") != strings.Join(want, "|") {
+			t.Errorf("%s: periods %v, want %v", name, periods[name], want)
+		}
+	}
+	for _, name := range []string{"Away Keeper", "Broken", "Home Keeper"} {
+		if !got[name].listed {
+			t.Errorf("%s = %+v, want listed", name, got[name])
+		}
 	}
 	if n := up.Count("/squads/teams/100"); n != 0 {
 		t.Errorf("current squad requested %d times for a finished season", n)
+	}
+
+	// The history serves one entry per club, latest first; only the last club keeps the status.
+	var moverID uuid.UUID
+	if err := st.Tx(ctx, func(q *db.Queries) error {
+		var err error
+		moverID, err = store.Resolve(ctx, q, "sportmonks", "player", "1006")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h, err := st.Queries().PlayerClubHistory(ctx, moverID)
+	if err != nil || len(h) != 2 || h[0].ClubName != "Away FC" || !h[0].Listed || h[0].Since == nil ||
+		h[1].ClubName != "Home FC" || h[1].Listed || h[1].Until == nil || !h[1].Until.Equal(*h[0].Since) {
+		t.Errorf("Mover history = %+v, %v", h, err)
 	}
 }
 

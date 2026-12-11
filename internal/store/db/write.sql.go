@@ -55,6 +55,20 @@ func (q *Queries) CurrentRun(ctx context.Context, arg CurrentRunParams) (Current
 	return i, err
 }
 
+const deletePlayerSeasonClubs = `-- name: DeletePlayerSeasonClubs :exec
+DELETE FROM player_season_clubs WHERE season_id = $1 AND player_id = $2
+`
+
+type DeletePlayerSeasonClubsParams struct {
+	SeasonID uuid.UUID
+	PlayerID uuid.UUID
+}
+
+func (q *Queries) DeletePlayerSeasonClubs(ctx context.Context, arg DeletePlayerSeasonClubsParams) error {
+	_, err := q.db.Exec(ctx, deletePlayerSeasonClubs, arg.SeasonID, arg.PlayerID)
+	return err
+}
+
 const fixtureMatchday = `-- name: FixtureMatchday :one
 SELECT matchday_id FROM fixtures WHERE id = $1
 `
@@ -210,6 +224,31 @@ type InsertPlayerScoresParams struct {
 	DecisiveGoalsWin    int32
 	DecisiveGoalsDraw   int32
 	PlayerOfTheMatch    bool
+}
+
+const insertPlayerSeasonClub = `-- name: InsertPlayerSeasonClub :exec
+INSERT INTO player_season_clubs (season_id, player_id, seq, team_id, since, until) VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertPlayerSeasonClubParams struct {
+	SeasonID uuid.UUID
+	PlayerID uuid.UUID
+	Seq      int16
+	TeamID   uuid.UUID
+	Since    *time.Time
+	Until    *time.Time
+}
+
+func (q *Queries) InsertPlayerSeasonClub(ctx context.Context, arg InsertPlayerSeasonClubParams) error {
+	_, err := q.db.Exec(ctx, insertPlayerSeasonClub,
+		arg.SeasonID,
+		arg.PlayerID,
+		arg.Seq,
+		arg.TeamID,
+		arg.Since,
+		arg.Until,
+	)
+	return err
 }
 
 const insertRawPayload = `-- name: InsertRawPayload :one

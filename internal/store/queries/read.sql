@@ -106,12 +106,16 @@ WHERE x.team_id = $1 AND x.season_id = $2
 ORDER BY p.name, p.id;
 
 -- name: PlayerClubHistory :many
-SELECT x.season_id, s.name AS season_name, x.team_id AS club_id, t.name AS club_name, x.role, x.listed
+-- One row per stretch at a club, latest first. Only the season's last club keeps its listed
+-- status: the player had left an earlier one.
+SELECT x.season_id, s.name AS season_name, c.team_id AS club_id, t.name AS club_name, x.role,
+       (x.listed AND c.team_id = x.team_id)::boolean AS listed, c.since, c.until
 FROM player_seasons x
+JOIN player_season_clubs c ON c.season_id = x.season_id AND c.player_id = x.player_id
 JOIN seasons s ON s.id = x.season_id
-JOIN teams t ON t.id = x.team_id
+JOIN teams t ON t.id = c.team_id
 WHERE x.player_id = $1
-ORDER BY s.name DESC, s.id DESC;
+ORDER BY s.name DESC, s.id DESC, c.seq DESC;
 
 -- name: ListPlayers :many
 -- Players with the club, role and status of one season: the requested one, else each player's

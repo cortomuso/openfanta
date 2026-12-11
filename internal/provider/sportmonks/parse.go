@@ -15,7 +15,7 @@ import (
 
 // parserVersion must change whenever parsing can produce different output
 // from the same payload.
-const parserVersion = "8"
+const parserVersion = "9"
 
 // ErrParse wraps every parsing failure.
 var ErrParse = errors.New("sportmonks: cannot parse payload")
@@ -152,6 +152,8 @@ func ParseSeason(r provider.Raw) (provider.Season, error) {
 		ID      id     `json:"id"`
 		Name    string `json:"name"`
 		Current bool   `json:"is_current"`
+		Start   string `json:"starting_at"`
+		End     string `json:"ending_at"`
 		League  struct {
 			ID      id     `json:"id"`
 			Name    string `json:"name"`
@@ -166,11 +168,18 @@ func ParseSeason(r provider.Raw) (provider.Season, error) {
 	if s.ID == "" || s.League.ID == "" {
 		return provider.Season{}, fmt.Errorf("%w (%s): missing season or league id", ErrParse, r.Key)
 	}
-	return provider.Season{
+	out := provider.Season{
 		Ref: s.ID.String(), Name: s.Name,
 		CompetitionRef: s.League.ID.String(), CompetitionName: s.League.Name, CompetitionCountry: s.League.Country.Name,
 		Current: s.Current,
-	}, nil
+	}
+	if out.Start, err = optionalDate(s.Start); err != nil {
+		return provider.Season{}, fmt.Errorf("%w (%s): starting_at: %w", ErrParse, r.Key, err)
+	}
+	if out.End, err = optionalDate(s.End); err != nil {
+		return provider.Season{}, fmt.Errorf("%w (%s): ending_at: %w", ErrParse, r.Key, err)
+	}
+	return out, nil
 }
 
 // ParseSchedule parses GET /schedules/seasons/{id}: stages → rounds → fixtures.

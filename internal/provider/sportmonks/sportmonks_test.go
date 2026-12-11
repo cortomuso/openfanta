@@ -38,9 +38,20 @@ func TestParseSeason(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := provider.Season{Ref: "777", Name: "2026/2027", CompetitionRef: "384", CompetitionName: "Serie A", CompetitionCountry: "Italy", Current: true}
-	if s != want {
+	start, end := time.Date(2026, 8, 22, 0, 0, 0, 0, time.UTC), time.Date(2027, 5, 30, 0, 0, 0, 0, time.UTC)
+	want := provider.Season{Ref: "777", Name: "2026/2027", CompetitionRef: "384", CompetitionName: "Serie A", CompetitionCountry: "Italy", Current: true, Start: &start, End: &end}
+	if !reflect.DeepEqual(s, want) {
 		t.Errorf("season = %+v", s)
+	}
+	noDates := raw(t, "season_777.json")
+	noDates.Body = bytes.Replace(bytes.Replace(noDates.Body, []byte(`"2026-08-22"`), []byte(`""`), 1), []byte(`"2027-05-30"`), []byte(`null`), 1)
+	if s, err := ParseSeason(noDates); err != nil || s.Start != nil || s.End != nil {
+		t.Errorf("season without dates = %+v, %v", s, err)
+	}
+	badDate := raw(t, "season_777.json")
+	badDate.Body = bytes.Replace(badDate.Body, []byte(`"2026-08-22"`), []byte(`"22/08/2026"`), 1)
+	if _, err := ParseSeason(badDate); !errors.Is(err, ErrParse) {
+		t.Errorf("bad start date: %v", err)
 	}
 }
 
@@ -489,6 +500,29 @@ func TestParsePostponedFixture(t *testing.T) {
 	if f.Exception != d.ExceptionPostponed || f.Period != d.PeriodNone || f.Score != nil || f.Final ||
 		len(f.Players) != 0 || f.Home.Name != "Home FC" || f.Away.Name != "Away FC" || f.Kickoff == nil {
 		t.Errorf("postponed fixture = %+v", f)
+	}
+}
+
+func TestParseTransfers(t *testing.T) {
+	got, err := ParseTransfers(raw(t, "transfers_1002.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := func(s string) time.Time { v, _ := time.Parse(time.DateOnly, s); return v }
+	want := []provider.Transfer{
+		{FromTeamRef: "100", ToTeamRef: "300", Date: day("2027-01-30")},
+		{FromTeamRef: "400", ToTeamRef: "100", Date: day("2024-07-01")},
+		{FromTeamRef: "300", ToTeamRef: "", Date: day("2029-07-01")}, // career ended
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("transfers = %+v, want %+v (an uncompleted transfer is left out)", got, want)
+	}
+	bad := provider.Raw{Body: []byte(`{"data":[{"date":"30/01/2027","completed":true}]}`)}
+	if _, err := ParseTransfers(bad); !errors.Is(err, ErrParse) {
+		t.Errorf("bad date: %v", err)
+	}
+	if got, err := ParseTransfers(provider.Raw{Body: []byte(`{"data":[]}`)}); err != nil || got == nil || len(got) != 0 {
+		t.Errorf("no transfers = %v, %v", got, err)
 	}
 }
 

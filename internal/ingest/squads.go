@@ -21,7 +21,10 @@ const squadTTL = 24 * time.Hour
 type SquadReport struct {
 	Teams   int // teams whose season squad was read
 	Players int // players stored
-	// Failed lists the team refs whose squad could not be fetched or parsed.
+	// Dated counts the players whose clubs were dated from their transfers.
+	Dated int
+	// Failed lists the team refs whose squad could not be fetched or parsed, and
+	// "transfers/<player ref>" for transfers that could not be read.
 	Failed map[string]error
 }
 
@@ -37,9 +40,15 @@ type squadEntry struct {
 // A player who moved during the season is in the season squads of two teams, and those squads
 // carry no dates. For the running season the teams' current squads decide: the player's club is
 // the team that has them now, and a player no current squad has is no longer listed (the club
-// is then the first team, by ref, whose season squad had them). For a finished season every
-// squad is as it was, so everyone is listed. A failing team is reported; if a current squad
-// fails nothing is stored, because listed status needs all of them.
+// is then the first team, by ref, whose season squad had them). A mover's transfers date their
+// stay at each club.
+//
+// For a finished season every player's transfers decide: the club is where they ended the
+// season, and a player who had moved away from every squad by then is no longer listed. A
+// player whose transfers do not account for their squads is listed with the first team by ref.
+//
+// A failing team is reported; if a current squad fails nothing is stored, because listed status
+// needs all of them. A failing player's transfers are reported and the player is kept undated.
 func (s *Service) IngestSquads(ctx context.Context, seasonRef string, opts Options) (SquadReport, error) {
 	seasonRaw, _, err := s.fetch(ctx, "season "+seasonRef, seasonTTL, opts.Refresh, func() (provider.Raw, error) {
 		return s.Provider.FetchSeason(ctx, seasonRef)
@@ -102,9 +111,36 @@ func (s *Service) IngestSquads(ctx context.Context, seasonRef string, opts Optio
 		refs = append(refs, ref)
 	}
 	sort.Strings(refs)
+	dated := map[string]datedClubs{}
+	if season.Start != nil && season.End != nil {
+		for _, ref := range refs {
+			if season.Current && len(byPlayer[ref]) < 2 {
+				continue // current squads already place a player who did not move
+			}
+			if ctx.Err() != nil {
+				return rep, ctx.Err()
+			}
+			transfers, err := s.transfers(ctx, ref, opts)
+			if err != nil {
+				s.Logger.ErrorContext(ctx, "transfers failed", "player_ref", ref, "error", err)
+				rep.Failed["transfers/"+ref] = err
+				continue
+			}
+			teams := make([]string, len(byPlayer[ref]))
+			for i, e := range byPlayer[ref] {
+				teams[i] = e.team.ExternalID
+			}
+			if periods, atEnd, ok := clubPeriods(teams, transfers, *season.Start, *season.End); ok {
+				dated[ref] = datedClubs{periods: periods, atEnd: atEnd}
+			}
+		}
+	}
+	rep.Dated = len(dated)
+
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {
 		for _, ref := range refs {
-			if err := s.storeSquadPlayer(ctx, q, seasonID, ref, byPlayer[ref], current, season.Current); err != nil {
+			d, isDated := dated[ref]
+			if err := s.storeSquadPlayer(ctx, q, seasonID, ref, byPlayer[ref], current, season.Current, d, isDated); err != nil {
 				return fmt.Errorf("player %s: %w", ref, err)
 			}
 		}
@@ -115,6 +151,22 @@ func (s *Service) IngestSquads(ctx context.Context, seasonRef string, opts Optio
 	}
 	rep.Players = len(refs)
 	return rep, nil
+}
+
+// datedClubs is where a player's transfers place them during a season.
+type datedClubs struct {
+	periods []clubPeriod
+	atEnd   bool // still at a squad club when the season ended
+}
+
+func (s *Service) transfers(ctx context.Context, playerRef string, opts Options) ([]provider.Transfer, error) {
+	raw, _, err := s.fetch(ctx, "transfers "+playerRef, squadTTL, opts.Refresh, func() (provider.Raw, error) {
+		return s.Provider.FetchTransfers(ctx, playerRef)
+	}, "transfers/"+playerRef)
+	if err != nil {
+		return nil, err
+	}
+	return s.Provider.ParseTransfers(toProviderRaw(raw))
 }
 
 func (s *Service) seasonSquad(ctx context.Context, seasonRef, teamRef string, opts Options) (provider.Squad, error) {
@@ -161,15 +213,28 @@ func (s *Service) currentTeams(ctx context.Context, teams []db.SeasonTeamRefsRow
 	return out, nil
 }
 
-func (s *Service) storeSquadPlayer(ctx context.Context, q *db.Queries, seasonID uuid.UUID, ref string, entries []squadEntry, current map[string]string, runningSeason bool) error {
+func (s *Service) storeSquadPlayer(ctx context.Context, q *db.Queries, seasonID uuid.UUID, ref string, entries []squadEntry,
+	current map[string]string, runningSeason bool, d datedClubs, isDated bool,
+) error {
+	byTeam := map[string]squadEntry{}
+	for _, e := range entries {
+		byTeam[e.team.ExternalID] = e
+	}
 	chosen, listed := entries[0], true
-	if runningSeason {
+	switch {
+	case runningSeason:
 		listed = false
 		for _, e := range entries {
 			if current[ref] == e.team.ExternalID {
 				chosen, listed = e, true
 			}
 		}
+	case isDated:
+		chosen, listed = byTeam[d.periods[len(d.periods)-1].Team], d.atEnd
+	}
+	periods := []clubPeriod{{Team: chosen.team.ExternalID}}
+	if isDated {
+		periods = d.periods
 	}
 	id, err := store.Resolve(ctx, q, s.Provider.Name(), "player", ref)
 	if err != nil {
@@ -192,7 +257,20 @@ func (s *Service) storeSquadPlayer(ctx context.Context, q *db.Queries, seasonID 
 		r := string(chosen.m.Role)
 		role = &r
 	}
-	return q.UpsertPlayerSeason(ctx, db.UpsertPlayerSeasonParams{
+	if err := q.UpsertPlayerSeason(ctx, db.UpsertPlayerSeasonParams{
 		SeasonID: seasonID, PlayerID: id, TeamID: chosen.team.ID, Role: role, Listed: listed,
-	})
+	}); err != nil {
+		return err
+	}
+	if err := q.DeletePlayerSeasonClubs(ctx, db.DeletePlayerSeasonClubsParams{SeasonID: seasonID, PlayerID: id}); err != nil {
+		return err
+	}
+	for i, p := range periods {
+		if err := q.InsertPlayerSeasonClub(ctx, db.InsertPlayerSeasonClubParams{
+			SeasonID: seasonID, PlayerID: id, Seq: int16(i), TeamID: byTeam[p.Team].team.ID, Since: p.From, Until: p.Until,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -35,7 +35,7 @@ commands:
   serve       serve the read-only HTTP API
   migrate     apply database migrations
   ingest      fetch one matchday from the provider and compute fantavoti
-  squads      fetch every team's squad of a season: club, role and birth year of players
+  squads      fetch every team's squad of a season: club (dated by transfers), role and birth year of players
   recompute   recompute stored fixtures under the default settings
   settings    print the default league settings document (canonical JSON)
 
@@ -177,12 +177,12 @@ func runSquads(ctx context.Context, cfg config.Config, log *slog.Logger, args []
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "%d squads, %d players, %d failed\n", rep.Teams, rep.Players, len(rep.Failed))
+	fmt.Fprintf(stdout, "%d squads, %d players, %d dated by transfers, %d failed\n", rep.Teams, rep.Players, rep.Dated, len(rep.Failed))
 	for ref, err := range rep.Failed {
-		fmt.Fprintf(stdout, "team %s: %v\n", ref, err)
+		fmt.Fprintf(stdout, "%s: %v\n", ref, err)
 	}
 	if len(rep.Failed) > 0 {
-		return fmt.Errorf("%d squads failed", len(rep.Failed))
+		return fmt.Errorf("%d squads or transfers failed", len(rep.Failed))
 	}
 	return nil
 }

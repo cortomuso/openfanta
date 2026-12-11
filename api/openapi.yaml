@@ -583,7 +583,11 @@ components:
         player_of_the_match: { type: integer, minimum: 0 }
     ClubSeason:
       type: object
-      required: [season, club, roles, status]
+      description: |
+        A stretch of a season the player spent at one club. A player who moved during the season
+        has one entry per club, dated from their transfers; only the last club keeps the season's
+        status, the others are `no_longer_listed`.
+      required: [season, club, roles, status, from, until]
       properties:
         season:
           type: object
@@ -596,6 +600,16 @@ components:
           type: array
           items: { $ref: "#/components/schemas/PlayerRole" }
         status: { $ref: "#/components/schemas/PlayerStatus" }
+        from:
+          type: string
+          format: date
+          nullable: true
+          description: The day the player joined the club; null when they were there from the start of the season or the date is not known.
+        until:
+          type: string
+          format: date
+          nullable: true
+          description: The day the player left the club; null when they stayed to the end of the season or the date is not known.
     Player:
       type: object
       required: [id, name, roles, club, club_history, birth_year, status]
@@ -621,7 +635,7 @@ components:
         club_history:
           type: array
           items: { $ref: "#/components/schemas/ClubSeason" }
-          description: The club the player was listed with in each season, latest first. Empty when no squad named the player.
+          description: The clubs the player was listed with in each season, latest first. Empty when no squad named the player.
     Season:
       type: object
       required: [id, name, competition]

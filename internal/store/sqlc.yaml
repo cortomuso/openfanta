@@ -26,6 +26,14 @@ sql:
               import: time
               type: Time
               pointer: true
+          - db_type: date
+            go_type: time.Time
+          - db_type: date
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
           # Averages of a player with no voto are NULL; sqlc cannot see that through the view.
           - column: player_season_stats.avg_voto
             go_type:

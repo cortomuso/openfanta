@@ -45,11 +45,16 @@ func setup(t *testing.T) *fixture {
 	return setupWith(t, true)
 }
 
-func setupWith(t *testing.T, squads bool) *fixture {
+// setupWith seeds the database like setup, with squads only when asked; prepare can change what
+// the fake upstream serves first.
+func setupWith(t *testing.T, squads bool, prepare ...func(*smtest.Upstream)) *fixture {
 	t.Helper()
 	ctx := context.Background()
 	st, _ := storetest.New(t)
-	_, srv := smtest.New(t)
+	up, srv := smtest.New(t)
+	for _, p := range prepare {
+		p(up)
+	}
 	hc := httpx.New(nil, nil)
 	hc.MaxRetries = 0
 	sm := sportmonks.New("token", hc)
@@ -561,6 +566,30 @@ func (f *fixture) players(query string) []string {
 		names[i] = p.Name
 	}
 	return names
+}
+
+func TestPlayerClubHistoryDatedByTransfers(t *testing.T) {
+	f := setupWith(t, true, func(up *smtest.Upstream) {
+		// Home Striker moved to Away FC on 2027-01-10 and is in both season squads.
+		up.Set("/squads/seasons/777/teams/200", `{"data":[{"player_id":2001,"position_id":24},{"player_id":1002,"position_id":27}]}`)
+		up.Set("/squads/teams/100", `{"data":[{"player_id":1001}]}`)
+		up.Set("/squads/teams/200", `{"data":[{"player_id":2001},{"player_id":1002}]}`)
+		up.Set("/transfers/players/1002", `{"data":[
+			{"from_team_id":100,"to_team_id":200,"date":"2027-01-10","completed":true},
+			{"from_team_id":400,"to_team_id":100,"date":"2024-07-01","completed":true}]}`)
+	})
+	var page playerPage
+	f.get("/v1/players?q=Home%20Striker", 200, &page)
+	var p api.Player
+	f.get("/v1/players/"+page.Players[0].Id, 200, &p)
+	h := p.ClubHistory
+	if len(h) != 2 || h[0].Club.Name != "Away FC" || h[0].Status != api.Listed || h[0].From == nil || h[0].From.String() != "2027-01-10" || h[0].Until != nil ||
+		h[1].Club.Name != "Home FC" || h[1].Status != api.NoLongerListed || h[1].From != nil || h[1].Until == nil || h[1].Until.String() != "2027-01-10" {
+		t.Errorf("history = %+v", h)
+	}
+	if p.Club == nil || p.Club.Name != "Away FC" || p.Status != api.Listed {
+		t.Errorf("club %+v status %s, want the latest club", p.Club, p.Status)
+	}
 }
 
 func TestPlayersListFiltersAndOrder(t *testing.T) {

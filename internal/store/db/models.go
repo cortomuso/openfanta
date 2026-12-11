@@ -153,6 +153,15 @@ type PlayerSeason struct {
 	Listed   bool
 }
 
+type PlayerSeasonClub struct {
+	SeasonID uuid.UUID
+	PlayerID uuid.UUID
+	Seq      int16
+	TeamID   uuid.UUID
+	Since    *time.Time
+	Until    *time.Time
+}
+
 type PlayerSeasonStat struct {
 	PlayerID            uuid.UUID
 	SeasonID            uuid.UUID

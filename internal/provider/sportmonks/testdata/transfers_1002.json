@@ -1,0 +1,11 @@
+{
+  "data": [
+    {"id": 9003, "sport_id": 1, "player_id": 1002, "type_id": 218, "from_team_id": 100, "to_team_id": 300, "position_id": 27, "detailed_position_id": null, "date": "2027-01-30", "career_ended": false, "completed": true, "amount": null},
+    {"id": 9001, "sport_id": 1, "player_id": 1002, "type_id": 220, "from_team_id": 400, "to_team_id": 100, "position_id": 27, "detailed_position_id": null, "date": "2024-07-01", "career_ended": false, "completed": true, "amount": null},
+    {"id": 9004, "sport_id": 1, "player_id": 1002, "type_id": 219, "from_team_id": 300, "to_team_id": 500, "position_id": 27, "detailed_position_id": null, "date": "2027-06-01", "career_ended": false, "completed": false, "amount": 1500000},
+    {"id": 9005, "sport_id": 1, "player_id": 1002, "type_id": 219, "from_team_id": 300, "to_team_id": null, "position_id": 27, "detailed_position_id": null, "date": "2029-07-01", "career_ended": true, "completed": true, "amount": null}
+  ],
+  "subscription": [],
+  "rate_limit": {"resets_in_seconds": 3600, "remaining": 1999, "requested_entity": "Transfer"},
+  "timezone": "UTC"
+}

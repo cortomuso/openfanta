@@ -50,6 +50,21 @@ type Provider interface {
 	// current season.
 	FetchCurrentSquad(ctx context.Context, teamRef string) (Raw, error)
 	ParseCurrentSquad(r Raw) (CurrentSquad, error)
+
+	// FetchTransfers fetches a player's moves between teams, which date when a
+	// player who moved during a season changed club, and whether they had left
+	// by its end.
+	FetchTransfers(ctx context.Context, playerRef string) (Raw, error)
+	ParseTransfers(r Raw) ([]Transfer, error)
+}
+
+// Transfer is a completed move of a player between teams, loans and their end
+// included. A team ref is empty when the provider names no team (e.g. a career
+// that ended).
+type Transfer struct {
+	FromTeamRef string
+	ToTeamRef   string
+	Date        time.Time
 }
 
 // Squad is the list of players a team has in one season.
@@ -91,6 +106,9 @@ type Season struct {
 	// Current is true while this is the competition's running season; only then
 	// does a team's current squad describe it.
 	Current bool
+	// Start and End are the season's first and last day; nil when the provider
+	// gives none.
+	Start, End *time.Time
 }
 
 // Schedule maps matchday numbers to fixture refs. Matchdays are numbered from 1

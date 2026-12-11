@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/openfanta/openfanta/internal/domain"
 	"github.com/openfanta/openfanta/internal/engine"
@@ -334,6 +335,13 @@ func squadStatus(listed bool) PlayerStatus {
 	return NoLongerListed
 }
 
+func apiDate(t *time.Time) *openapi_types.Date {
+	if t == nil {
+		return nil
+	}
+	return &openapi_types.Date{Time: *t}
+}
+
 func squadRoles(role *string) []PlayerRole {
 	if role == nil {
 		return []PlayerRole{}
@@ -351,7 +359,10 @@ func player(p db.Player, history []db.PlayerClubHistoryRow) Player {
 		out.BirthYear = &y
 	}
 	for _, h := range history {
-		cs := ClubSeason{Club: Ref{Id: h.ClubID.String(), Name: h.ClubName}, Roles: squadRoles(h.Role), Status: squadStatus(h.Listed)}
+		cs := ClubSeason{
+			Club: Ref{Id: h.ClubID.String(), Name: h.ClubName}, Roles: squadRoles(h.Role), Status: squadStatus(h.Listed),
+			From: apiDate(h.Since), Until: apiDate(h.Until),
+		}
 		cs.Season.Id, cs.Season.Name = h.SeasonID.String(), h.SeasonName
 		out.ClubHistory = append(out.ClubHistory, cs)
 	}

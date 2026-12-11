@@ -747,12 +747,14 @@ func (q *Queries) MatchdayScores(ctx context.Context, arg MatchdayScoresParams) 
 }
 
 const playerClubHistory = `-- name: PlayerClubHistory :many
-SELECT x.season_id, s.name AS season_name, x.team_id AS club_id, t.name AS club_name, x.role, x.listed
+SELECT x.season_id, s.name AS season_name, c.team_id AS club_id, t.name AS club_name, x.role,
+       (x.listed AND c.team_id = x.team_id)::boolean AS listed, c.since, c.until
 FROM player_seasons x
+JOIN player_season_clubs c ON c.season_id = x.season_id AND c.player_id = x.player_id
 JOIN seasons s ON s.id = x.season_id
-JOIN teams t ON t.id = x.team_id
+JOIN teams t ON t.id = c.team_id
 WHERE x.player_id = $1
-ORDER BY s.name DESC, s.id DESC
+ORDER BY s.name DESC, s.id DESC, c.seq DESC
 `
 
 type PlayerClubHistoryRow struct {
@@ -762,8 +764,12 @@ type PlayerClubHistoryRow struct {
 	ClubName   string
 	Role       *string
 	Listed     bool
+	Since      *time.Time
+	Until      *time.Time
 }
 
+// One row per stretch at a club, latest first. Only the season's last club keeps its listed
+// status: the player had left an earlier one.
 func (q *Queries) PlayerClubHistory(ctx context.Context, playerID uuid.UUID) ([]PlayerClubHistoryRow, error) {
 	rows, err := q.db.Query(ctx, playerClubHistory, playerID)
 	if err != nil {
@@ -780,6 +786,8 @@ func (q *Queries) PlayerClubHistory(ctx context.Context, playerID uuid.UUID) ([]
 			&i.ClubName,
 			&i.Role,
 			&i.Listed,
+			&i.Since,
+			&i.Until,
 		); err != nil {
 			return nil, err
 		}

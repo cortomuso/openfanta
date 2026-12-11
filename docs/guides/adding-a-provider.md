@@ -19,6 +19,10 @@ type Provider interface {
     ParseFixture(Raw) (Fixture, error)          // the important one
     FetchSquad(ctx, seasonRef, teamRef) (Raw, error)
     ParseSquad(Raw) (Squad, error)              // a team's players: role, birth year, still listed
+    FetchCurrentSquad(ctx, teamRef) (Raw, error)
+    ParseCurrentSquad(Raw) (CurrentSquad, error) // who the team has now
+    FetchTransfers(ctx, playerRef) (Raw, error)
+    ParseTransfers(Raw) ([]Transfer, error)     // a player's dated moves between teams
 }
 ```
 
@@ -54,9 +58,16 @@ and never guesses it.
   list a player who moved under two teams (Sportmonks does), so for the running season
   (`Season.Current`) ingest takes a player's club from the team whose current squad has them and
   reports `no_longer_listed` for players no current squad has or whose contract is over.
+- When a player changed club comes from `ParseTransfers` (`FetchTransfers`): completed moves with
+  their date, loans and their end included. For the running season ingest reads them for players
+  in two squads; for a finished season (`Season.Current` false, needing `Season.Start` and `End`)
+  for every player, since current squads say nothing about it. The club at the start of the season
+  is where the last earlier move took the player, and every move inside it opens a new period. A
+  finished season's club is where the player ended it, `no_longer_listed` if that is none of their
+  squads. A player whose transfers do not account for every squad they were in stays undated.
 - `BirthYear` is the year of the provider's birth date.
 
-Squads are stored per season, so they are also the club history. Run `openfanta squads --season S`
+Squads are stored per season, with a dated period per club, so they are also the club history. Run `openfanta squads --season S`
 after a matchday of that season is ingested.
 
 ## Fixture results
