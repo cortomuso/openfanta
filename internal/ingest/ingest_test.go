@@ -577,3 +577,24 @@ func TestIngestSquadsReportsAFailingTeam(t *testing.T) {
 		t.Fatalf("report = %+v, err = %v", rep, err)
 	}
 }
+
+// The shape of a real postponed fixture: no lineups, events or scores.
+func TestPostponedFixtureIsStoredWithoutScoring(t *testing.T) {
+	st, _ := storetest.New(t)
+	up, srv := smtest.New(t)
+	up.Set("/fixtures/5003", smtest.Fixture(t, "fixture_5003_postponed.json"))
+	svc := newService(t, st, srv, nil)
+
+	rep, err := svc.IngestMatchday(ctx, "777", 2, Options{})
+	if err != nil || len(rep.Fixtures) != 1 {
+		t.Fatalf("report = %+v, %v", rep, err)
+	}
+	fr := rep.Fixtures[0]
+	if fr.Err != nil || fr.Final || fr.RunsCreated != 0 || fr.Status != "POSTPONED" {
+		t.Fatalf("fixture = %+v", fr)
+	}
+	fx, err := st.Queries().GetFixture(ctx, fr.ID)
+	if err != nil || fx.Exception != "postponed" || fx.Period != "" || fx.HomeScore != nil || fx.AwayScore != nil {
+		t.Errorf("stored = %+v, %v", fx, err)
+	}
+}
