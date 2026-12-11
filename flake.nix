@@ -28,6 +28,7 @@
             gopls
             golangci-lint
             gitleaks
+            govulncheck
             graphify
             sqlc
             goose

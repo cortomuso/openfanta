@@ -4,7 +4,7 @@ PKGS      := ./...
 CORE_PKGS := ./internal/domain/... ./internal/settings/... ./internal/timeline/... ./internal/engine/... ./internal/realmatch/...
 CORE_MIN_COVERAGE := 95
 
-.PHONY: docs-dev docs-build all build test test-all test-core cover lint fmt-check gen run db-up db-down pg-start pg-stop secrets
+.PHONY: docs-dev docs-build all build test test-all test-core cover lint fmt-check gen run db-up db-down pg-start pg-stop secrets vuln
 
 all: lint test build
 
@@ -62,3 +62,6 @@ docs-build:
 
 secrets:
 	gitleaks git --redact --config .gitleaks.toml .
+
+vuln:
+	govulncheck $(PKGS)
