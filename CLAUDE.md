@@ -61,9 +61,9 @@ Before calling work done: `make test-all` and `make lint` pass, plus `make test-
 - Keep comments and text files (`.md`, PR bodies) to the bare minimum. Comment only what the
   code can't say.
 - Branches: `m<milestone>/<issue>-<slug>`, e.g. `m1/149-season-stats`.
-- Commits: a plain sentence saying what changed, issue number at the end:
-  `Player season statistics, stats on the players list and sorting by average (#149)`.
-  No conventional-commit prefixes.
+- Commits: conventional-commit prefix (`feat`, `fix`, `refactor`, `test`, `docs`, `ci`, `build`,
+  `chore`, optional scope), then a sentence saying what changed, issue number at the end:
+  `feat(api): player season statistics, stats on the players list and sorting by average (#149)`.
 - When something can't be verified (e.g. no live data yet), open an issue for it in the same
   milestone instead of leaving it implicit.
 
