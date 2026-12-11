@@ -93,7 +93,8 @@ type Season struct {
 	Current bool
 }
 
-// Schedule maps matchday numbers to fixture refs.
+// Schedule maps matchday numbers to fixture refs. Matchdays are numbered from 1
+// across the whole season, also when the provider splits it into stages.
 type Schedule struct {
 	Matchdays map[int][]string
 }
