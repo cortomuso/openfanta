@@ -67,6 +67,16 @@ func TestResolveIsStable(t *testing.T) {
 	}
 }
 
+func TestReadTxRefusesWrites(t *testing.T) {
+	s, _ := storetest.New(t)
+	err := s.ReadTx(ctx, func(q *db.Queries) error {
+		return q.UpsertTeam(ctx, db.UpsertTeamParams{ID: uuid.Must(uuid.NewV7()), Name: "Home"})
+	})
+	if err == nil || !strings.Contains(err.Error(), "read-only") {
+		t.Errorf("write in a read transaction: %v", err)
+	}
+}
+
 // fixture inserts the minimum reference data for one fixture with one player.
 func fixture(t *testing.T, s *store.Store) (fixtureID, playerID, teamID uuid.UUID) {
 	t.Helper()

@@ -20,12 +20,14 @@ import (
 	"github.com/getkin/kin-openapi/routers/legacy"
 
 	"github.com/openfanta/openfanta/internal/api"
+	"github.com/openfanta/openfanta/internal/app"
 	"github.com/openfanta/openfanta/internal/ingest"
 	"github.com/openfanta/openfanta/internal/provider/httpx"
 	"github.com/openfanta/openfanta/internal/provider/sportmonks"
 	"github.com/openfanta/openfanta/internal/provider/sportmonks/smtest"
 	"github.com/openfanta/openfanta/internal/settings"
 	"github.com/openfanta/openfanta/internal/store"
+	"github.com/openfanta/openfanta/internal/store/db"
 	"github.com/openfanta/openfanta/internal/store/storetest"
 	"github.com/openfanta/openfanta/internal/voto"
 )
@@ -73,7 +75,7 @@ func setupWith(t *testing.T, squads bool) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{t: t, h: api.NewHandler(api.NewServer(st.Queries(), st.Ping), quiet), router: router}
+	return &fixture{t: t, h: api.NewHandler(api.NewServer(app.New(st)), quiet), router: router}
 }
 
 // get performs a request, checks the response against the OpenAPI spec, and
@@ -313,9 +315,14 @@ func TestHealthAndETag(t *testing.T) {
 	}
 }
 
+// downStore is a store whose database cannot be reached.
+type downStore struct{}
+
+func (downStore) ReadTx(context.Context, func(*db.Queries) error) error { return errors.New("down") }
+func (downStore) Ping(context.Context) error                            { return errors.New("down") }
+
 func TestReadinessFailsWithoutDatabase(t *testing.T) {
-	down := func(context.Context) error { return errors.New("down") }
-	h := api.NewHandler(api.NewServer(nil, down), quiet)
+	h := api.NewHandler(api.NewServer(app.New(downStore{})), quiet)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 	if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Content-Type") != "application/problem+json" {
@@ -332,7 +339,7 @@ func TestStoreErrorsBecome500(t *testing.T) {
 	ctx := context.Background()
 	st, dsn := storetest.New(t)
 	_ = dsn
-	h := api.NewHandler(api.NewServer(st.Queries(), st.Ping), quiet)
+	h := api.NewHandler(api.NewServer(app.New(st)), quiet)
 	st.Close() // every query now fails
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/seasons", nil).WithContext(ctx))

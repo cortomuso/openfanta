@@ -20,6 +20,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/openfanta/openfanta/internal/api"
+	"github.com/openfanta/openfanta/internal/app"
 	"github.com/openfanta/openfanta/internal/config"
 	"github.com/openfanta/openfanta/internal/ingest"
 	"github.com/openfanta/openfanta/internal/provider/httpx"
@@ -255,7 +256,7 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	return serve(ctx, ln, api.NewHandler(api.NewServer(st.Queries(), st.Ping), log), cfg.ShutdownTimeout, log)
+	return serve(ctx, ln, api.NewHandler(api.NewServer(app.New(st)), log), cfg.ShutdownTimeout, log)
 }
 
 // serve runs srv on ln until ctx is cancelled, then drains in-flight requests

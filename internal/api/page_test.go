@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/openfanta/openfanta/internal/store/db"
+	"github.com/openfanta/openfanta/internal/app"
 )
 
 func ids(n int) []string {
@@ -82,10 +82,10 @@ func TestPaginateRejectsBadInput(t *testing.T) {
 }
 
 func TestPlayerFromClubHistory(t *testing.T) {
-	p := db.Player{Name: "Mover"}
+	p := app.Player{Name: "Mover"}
 	d, c := "D", "C"
 	// Latest season first: the profile follows it, the history keeps both.
-	got := player(p, []db.PlayerClubHistoryRow{
+	got := player(p, []app.ClubSeason{
 		{SeasonName: "2026/2027", ClubName: "New FC", Role: &c, Listed: false},
 		{SeasonName: "2025/2026", ClubName: "Old FC", Role: &d, Listed: true},
 	})

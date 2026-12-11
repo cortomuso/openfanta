@@ -96,8 +96,3 @@ func decodeKeyset(c string) (sortValue, name, id string, err error) {
 	}
 	return parts[0], parts[1], parts[2], nil
 }
-
-// likePattern turns text into a case-insensitive "contains" pattern for ILIKE ... ESCAPE '\'.
-func likePattern(text string) string {
-	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(text) + "%"
-}
