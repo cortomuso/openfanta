@@ -15,7 +15,7 @@ import (
 
 // parserVersion must change whenever parsing can produce different output
 // from the same payload.
-const parserVersion = "6"
+const parserVersion = "7"
 
 // ErrParse wraps every parsing failure.
 var ErrParse = errors.New("sportmonks: cannot parse payload")
@@ -177,7 +177,8 @@ func ParseSeason(r provider.Raw) (provider.Season, error) {
 // Round names are matchday numbers in league competitions.
 func ParseSchedule(r provider.Raw) (provider.Schedule, error) {
 	stages, err := decode[[]struct {
-		Rounds []struct {
+		SortOrder int `json:"sort_order"`
+		Rounds    []struct {
 			Name     string `json:"name"`
 			Fixtures []struct {
 				ID id `json:"id"`
@@ -187,13 +188,22 @@ func ParseSchedule(r provider.Raw) (provider.Schedule, error) {
 	if err != nil {
 		return provider.Schedule{}, err
 	}
+	// Each stage numbers its rounds from 1. Matchdays continue across stages;
+	// stages with the same sort_order are played in parallel and share numbers.
+	sort.SliceStable(stages, func(i, j int) bool { return stages[i].SortOrder < stages[j].SortOrder })
 	out := provider.Schedule{Matchdays: map[int][]string{}}
-	for _, st := range stages {
+	offset, last := 0, 0
+	for i, st := range stages {
+		if i > 0 && st.SortOrder != stages[i-1].SortOrder {
+			offset = last
+		}
 		for _, rd := range st.Rounds {
 			n, err := strconv.Atoi(rd.Name)
 			if err != nil || n <= 0 {
 				continue // not a numbered matchday (e.g. a play-off round)
 			}
+			n += offset
+			last = max(last, n)
 			for _, f := range rd.Fixtures {
 				out.Matchdays[n] = append(out.Matchdays[n], f.ID.String())
 			}
