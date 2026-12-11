@@ -480,6 +480,18 @@ func TestParseFixtureExceptions(t *testing.T) {
 	}
 }
 
+// A real postponed fixture has no lineups, events or scores at all.
+func TestParsePostponedFixture(t *testing.T) {
+	f, err := ParseFixture(raw(t, "fixture_5003_postponed.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Exception != d.ExceptionPostponed || f.Period != d.PeriodNone || f.Score != nil || f.Final ||
+		len(f.Players) != 0 || f.Home.Name != "Home FC" || f.Away.Name != "Away FC" || f.Kickoff == nil {
+		t.Errorf("postponed fixture = %+v", f)
+	}
+}
+
 func TestParseSquad(t *testing.T) {
 	sq, err := ParseSquad(raw(t, "squad_777_100.json"))
 	if err != nil {
